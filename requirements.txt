@@ -1,0 +1,20 @@
+# 直接依赖，版本与当前 venv 对齐。torch、transformers 等由 sentence-transformers 自动带入。
+fastapi==0.128.8
+uvicorn==0.39.0
+pydantic==2.13.5
+python-dotenv==1.2.4
+dashscope==2.1.1
+numpy==1.26.4
+sentence-transformers==5.1.2
+requests==2.32.5
+mcp==1.30.0
+fastmcp==2.14.7
+pdfplumber==0.11.11
+pymupdf==1.26.7
+jieba==0.42.1
+qdrant-client==1.16.2
+FlagEmbedding==1.4.2
+# 本机 Python 标记为 macOS 10.15，sentencepiece 0.2.3 没有对应安装包；
+# pyarrow 26 要求 numpy 2，会和当前 numpy 1.26.4 冲突。
+sentencepiece==0.2.2
+pyarrow==21.0.0
