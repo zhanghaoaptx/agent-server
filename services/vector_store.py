@@ -12,6 +12,7 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    MatchAny,
     MatchValue,
     PointIdsList,
     PointStruct,
@@ -137,13 +138,56 @@ class VectorStore:
                         "page": page,
                         "chapter": meta.get("chapter") or "",
                         "section": meta.get("section") or "",
+                        "acl": meta.get("acl") or "employee",
                     },
                 )
             )
         if points:
             self.client.upsert(collection_name=CHUNKS, points=points)
 
-    def search(self, vector, limit: int) -> list[tuple[float, dict]]:
+    def backfill_acl(self, default: str = "employee") -> int:
+        """老数据没有权限字段时补上。已有权限的块不动。"""
+        with self._lock:
+            updated = 0
+            offset = None
+            while True:
+                points, offset = self.client.scroll(
+                    collection_name=CHUNKS,
+                    limit=64,
+                    offset=offset,
+                    with_payload=True,
+                    with_vectors=False,
+                )
+                missing = [point.id for point in points if not (point.payload or {}).get("acl")]
+                if missing:
+                    self.client.set_payload(
+                        collection_name=CHUNKS,
+                        payload={"acl": default},
+                        points=missing,
+                    )
+                    updated += len(missing)
+                if offset is None:
+                    break
+            return updated
+
+    def has_source(self, source: str) -> bool:
+        with self._lock:
+            points, _ = self.client.scroll(
+                collection_name=CHUNKS,
+                scroll_filter=Filter(
+                    must=[FieldCondition(key="source", match=MatchValue(value=source))]
+                ),
+                limit=1,
+                with_payload=False,
+                with_vectors=False,
+            )
+            return bool(points)
+
+    def search(self, vector, limit: int, acl_values: list[str] | None = None) -> list[tuple[float, dict]]:
+        """acl_values 在库内过滤。不先取出再丢掉，否则前几名会被无权块占满。"""
+        allowed = ["employee"] if acl_values is None else acl_values
+        if not allowed:
+            return []
         with self._lock:
             if self.client.count(collection_name=CHUNKS, exact=True).count == 0:
                 return []
@@ -151,6 +195,9 @@ class VectorStore:
             found = self.client.query_points(
                 collection_name=CHUNKS,
                 query=values,
+                query_filter=Filter(
+                    must=[FieldCondition(key="acl", match=MatchAny(any=allowed))]
+                ),
                 limit=limit,
                 with_payload=True,
             )
@@ -167,6 +214,7 @@ class VectorStore:
                                 "page": payload.get("page"),
                                 "chapter": payload.get("chapter") or "",
                                 "section": payload.get("section") or "",
+                                "acl": payload.get("acl") or "",
                             },
                         },
                     )

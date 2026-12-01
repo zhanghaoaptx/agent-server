@@ -19,23 +19,22 @@ def manage_context(messages: list, max_turns: int = 6) -> list:
     if len(messages) <= max_turns: return messages
     return messages[-max_turns:]
 
-async def generate_stream(history_messages: list):
+async def generate_stream(history_messages: list, role: str = "employee"):
     try:
         safe_messages = manage_context(history_messages, max_turns=6)
         user_query = safe_messages[-1]["content"]
         yield make_sse("正在思考...", is_status=True)
 
-        # 1. RAG 检索。暂时关掉重排，只按向量取前 3 块，用来对照司龄假那题。
-        # search_results = await run_in_threadpool(
-        #     lambda: rag_engine.search_reranked(user_query, top_k=3)
-        # )
+        # 1. RAG 检索。权限在取前 30 块时就过滤，重排只看这个角色能看的块。
         search_results = await run_in_threadpool(
-            lambda: rag_engine.search(user_query, top_k=3)
+            lambda: rag_engine.search_reranked(user_query, top_k=3, role=role)
         )
         if search_results:
-            print(f"🔍 向量检索到 {len(search_results)} 条，最高分: {search_results[0]['score']:.4f}")
+            print(f"🔍 角色 {role} 重排后留下 {len(search_results)} 条，最高分: {search_results[0]['score']:.4f}")
             for idx, res in enumerate(search_results):
-                print(f"  - 块{idx+1} [{res['score']:.4f}]: {res['content'][:30]}...")
+                print(f"  - 块{idx+1} [{res['score']:.4f}] acl={res['metadata'].get('acl')}: {res['content'][:30]}...")
+        else:
+            print(f"🔍 角色 {role} 召回 0 条")
         use_rag = False
         system_content = "你是一个乐于助人的AI助手。"
         if search_results and search_results[0]["score"] > 0.01:

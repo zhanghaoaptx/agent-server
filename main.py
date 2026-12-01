@@ -20,10 +20,11 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 class ChatRequest(BaseModel):
     messages: List[Dict[str, str]]
+    role: str = "employee"
 
 @app.post("/api/chat")
 async def chat(req: ChatRequest):
-    return StreamingResponse(generate_stream(req.messages), media_type="text/event-stream")
+    return StreamingResponse(generate_stream(req.messages, req.role), media_type="text/event-stream")
 
 if __name__ == "__main__":
     import uvicorn

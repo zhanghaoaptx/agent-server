@@ -21,6 +21,17 @@ from services.vector_store import VECTOR_SIZE, VectorStore
 RERANK_CANDIDATES = 30
 RERANK_MODEL = TextReRank.Models.gte_rerank_v2
 
+# 未知角色不在这张表里，按无权处理，不能默认看成员工。
+ROLE_ACL = {
+    "employee": ["employee"],
+    "hr": ["employee", "hr"],
+    "guest": [],
+}
+HR_FIXTURE = (
+    "权限测试文档，不属于员工手册。"
+    "薪酬带宽明细只允许人力资源部检索，普通员工的任何检索结果都不得出现本段。"
+)
+
 
 def ensure_safetensors(model_dir: str) -> None:
     """这台机器的 PyTorch 停在 2.2.2，Transformers 拒绝用 torch.load 读 .bin。"""
@@ -118,9 +129,36 @@ class LocalRAG:
             "metadata": {"source": "plain-script", "page": ordinal, "chapter": "", "section": ""},
         }
 
-    def _vector_hits(self, query: str, limit: int) -> list[tuple[float, dict]]:
+    def ensure_access_rules(self) -> None:
+        """手册块默认员工可见，并保证有一块只有人力资源部能检索到的测试文档。"""
+        filled = self.store.backfill_acl("employee")
+        if filled:
+            print(f"已给 {filled} 块补上权限 employee")
+        if self.store.has_source("acl-fixture"):
+            print("仅人力资源部可见的测试块已在库中")
+            return
+        vector = model.encode([HR_FIXTURE], return_dense=True)["dense_vecs"][0]
+        self.store.upsert_chunks(
+            [{
+                "content": HR_FIXTURE,
+                "metadata": {
+                    "source": "acl-fixture",
+                    "page": 0,
+                    "chapter": "",
+                    "section": "",
+                    "acl": "hr",
+                },
+            }],
+            [vector],
+        )
+        print("已写入仅人力资源部可见的测试块")
+
+    def _vector_hits(self, query: str, limit: int, role: str = "employee") -> list[tuple[float, dict]]:
+        allowed = ROLE_ACL.get(role, [])
+        if not allowed:
+            return []
         query_vector = model.encode([query], return_dense=True)["dense_vecs"][0]
-        return self.store.search(query_vector, limit)
+        return self.store.search(query_vector, limit, allowed)
 
     @staticmethod
     def _pack(hits: list[tuple[float, dict]]) -> list[dict]:
@@ -129,13 +167,13 @@ class LocalRAG:
             for score, doc in hits
         ]
 
-    def search(self, query: str, top_k: int = 3):
+    def search(self, query: str, top_k: int = 3, role: str = "employee"):
         """只按向量排序。评测和旧脚本继续用这条。"""
-        return self._pack(self._vector_hits(query, top_k))
+        return self._pack(self._vector_hits(query, top_k, role))
 
-    def search_reranked(self, query: str, top_k: int = 3, candidates: int = RERANK_CANDIDATES):
-        """向量先取一批，交叉编码器再把最相关的几块排到前面。"""
-        hits = self._vector_hits(query, candidates)
+    def search_reranked(self, query: str, top_k: int = 3, candidates: int = RERANK_CANDIDATES, role: str = "employee"):
+        """向量先取一批，交叉编码器再把最相关的几块排到前面。无权块不会进入这批候选。"""
+        hits = self._vector_hits(query, candidates, role)
         if not hits:
             return []
         pool = hits

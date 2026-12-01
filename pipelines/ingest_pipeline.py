@@ -16,7 +16,12 @@ def ingest_from_json(json_path: str):
 
     if rag_engine.store.current_digest() == digest and rag_engine.store.count() > 0:
         print(f"向量库已有这份手册的 {rag_engine.store.count()} 块，跳过灌入")
-        return
+    else:
+        _write_manual(json_path, digest)
+    rag_engine.ensure_access_rules()
+
+
+def _write_manual(json_path: str, digest: str) -> None:
 
     print(f"📦 正在读取本地解析数据: {json_path}")
     with open(json_path, "r", encoding="utf-8") as f:
