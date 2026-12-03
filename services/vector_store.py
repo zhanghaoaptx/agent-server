@@ -29,6 +29,10 @@ def _point_id(source, page, ordinal: int) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{source}|{page}|{ordinal}"))
 
 
+def _tombstone_id(source, page) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"tombstone|{source}|{page}"))
+
+
 def _storage_path() -> str:
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(root, "data", "qdrant_storage")
@@ -102,16 +106,63 @@ class VectorStore:
         )
 
     def delete_page(self, source, page) -> None:
+        """换页内容时清掉旧块。这不是删除文档，重建索引时仍会写回来。"""
         with self._lock:
-            self.client.delete(
+            self._delete_page(source, page)
+
+    def _delete_page(self, source, page) -> None:
+        self.client.delete(
+            collection_name=CHUNKS,
+            points_selector=Filter(
+                must=[
+                    FieldCondition(key="source", match=MatchValue(value=source)),
+                    FieldCondition(key="page", match=MatchValue(value=page)),
+                ]
+            ),
+        )
+
+    def is_tombstoned(self, source, page) -> bool:
+        with self._lock:
+            return self._is_tombstoned(source, page)
+
+    def _is_tombstoned(self, source, page) -> bool:
+        found = self.client.retrieve(
+            collection_name=META,
+            ids=[_tombstone_id(source, page)],
+            with_payload=True,
+        )
+        return bool(found) and (found[0].payload or {}).get("kind") == "tombstone"
+
+    def tombstone_page(self, source, page) -> None:
+        """删除会留下记录。之后整库重灌也不会把这一页写回来。"""
+        with self._lock:
+            self._delete_page(source, page)
+            self.client.upsert(
+                collection_name=META,
+                points=[
+                    PointStruct(
+                        id=_tombstone_id(source, page),
+                        vector=[0.0],
+                        payload={"kind": "tombstone", "source": source, "page": page},
+                    )
+                ],
+            )
+
+    def page_contents(self, source, page) -> list[str]:
+        with self._lock:
+            points, _ = self.client.scroll(
                 collection_name=CHUNKS,
-                points_selector=Filter(
+                scroll_filter=Filter(
                     must=[
                         FieldCondition(key="source", match=MatchValue(value=source)),
                         FieldCondition(key="page", match=MatchValue(value=page)),
                     ]
                 ),
+                limit=50,
+                with_payload=True,
+                with_vectors=False,
             )
+            return [point.payload.get("content") or "" for point in points]
 
     def upsert_chunks(self, chunks: list, vectors) -> None:
         with self._lock:
@@ -124,6 +175,8 @@ class VectorStore:
             meta = chunk["metadata"]
             source = meta.get("source")
             page = meta.get("page")
+            if self._is_tombstoned(source, page):
+                continue
             key = (source, page)
             ordinal = page_ordinal.get(key, 0)
             page_ordinal[key] = ordinal + 1

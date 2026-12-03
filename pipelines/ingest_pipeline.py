@@ -28,6 +28,16 @@ def _write_manual(json_path: str, digest: str) -> None:
         docs = json.load(f)
 
     chunks = [chunk for doc in docs for chunk in chunk_page(doc["content"], doc["metadata"])]
+    
+    # 向量库的删除操作在哪儿
+    kept = [
+        chunk for chunk in chunks
+        if not rag_engine.store.is_tombstoned(chunk["metadata"]["source"], chunk["metadata"]["page"])
+    ]
+    skipped = len(chunks) - len(kept)
+    if skipped:
+        print(f"有 {skipped} 块属于已删除的页，不会写回向量库")
+    chunks = kept
     print(f"🚀 准备将 {len(docs)} 页、{len(chunks)} 块写入向量库...")
     vectors = rag_engine.embed_texts([chunk["content"] for chunk in chunks])
     rag_engine.store.replace_all(chunks, vectors, digest)

@@ -96,9 +96,18 @@ class LocalRAG:
         self.store.ensure()
         source = fresh[0]["metadata"]["source"]
         page = fresh[0]["metadata"]["page"]
+        if self.store.is_tombstoned(source, page):
+            print(f"第 {page} 页已删除，跳过写入")
+            return
         self.store.delete_page(source, page)
         vectors = model.encode([chunk["content"] for chunk in fresh], return_dense=True)["dense_vecs"]
         self.store.upsert_chunks(fresh, vectors)
+        self.store.clear_digest()
+
+    def retire_page(self, source, page) -> None:
+        """从库里去掉这一页，并记下删除。重新灌入手册时不会把它写回来。"""
+        self.store.ensure()
+        self.store.tombstone_page(source, page)
         self.store.clear_digest()
 
     def add_document(self, text: str, chunk_size: int = 250):
@@ -172,19 +181,26 @@ class LocalRAG:
         return self._pack(self._vector_hits(query, top_k, role))
 
     def search_reranked(self, query: str, top_k: int = 3, candidates: int = RERANK_CANDIDATES, role: str = "employee"):
-        """向量先取一批，交叉编码器再把最相关的几块排到前面。无权块不会进入这批候选。"""
+        """向量先取一批，交叉编码器再把最相关的几块排到前面。无权块不会进入这批候选。
+
+        同时返回这一段的记录：允许的权限、向量候选数、重排有没有做成。
+        """
+        allowed = ROLE_ACL.get(role, [])
+        info = {"allowed": allowed, "vector_count": 0, "rerank": "未调用"}
+        if not allowed:
+            return [], info
         hits = self._vector_hits(query, candidates, role)
+        info["vector_count"] = len(hits)
         if not hits:
-            return []
-        pool = hits
+            return [], info
         if not settings.DASHSCOPE_API_KEY:
-            print("没有 DASHSCOPE_API_KEY，跳过重排，使用向量前几块")
-            return self._pack(pool[:top_k])
+            info["rerank"] = f"没有密钥，退回向量前 {top_k} 块"
+            return self._pack(hits[:top_k]), info
         try:
             response = TextReRank.call(
                 model=RERANK_MODEL,
                 query=query,
-                documents=[doc["content"] for _, doc in pool],
+                documents=[doc["content"] for _, doc in hits],
                 top_n=top_k,
                 return_documents=False,
                 api_key=settings.DASHSCOPE_API_KEY,
@@ -193,11 +209,12 @@ class LocalRAG:
                 raise RuntimeError(f"{response.code} {response.message}")
             ordered = []
             for item in response.output.results:
-                _, doc = pool[item.index]
+                _, doc = hits[item.index]
                 ordered.append((float(item.relevance_score), doc))
-            return self._pack(ordered)
+            info["rerank"] = f"完成，留下 {len(ordered)} 块"
+            return self._pack(ordered), info
         except Exception as exc:
-            print(f"重排失败，退回向量前 {top_k} 块: {exc}")
-            return self._pack(pool[:top_k])
+            info["rerank"] = f"失败，退回向量前 {top_k} 块（{exc}）"
+            return self._pack(hits[:top_k]), info
 
 rag_engine = LocalRAG()
