@@ -1,0 +1,754 @@
+{
+  "summary": {
+    "model": "qwen-plus",
+    "tool_selection": "29/38 = 76%",
+    "retrieval_when_searched": "20/21 = 95%",
+    "citation_pass": "20/20 = 100%",
+    "refusal": "0/1 = 0%",
+    "acl_leak": 0,
+    "skipped_search": [
+      "q03",
+      "q04",
+      "q05",
+      "q06",
+      "q14",
+      "q21",
+      "q25",
+      "q29",
+      "q30"
+    ],
+    "passed": "28/38"
+  },
+  "cases": [
+    {
+      "id": "t01",
+      "group": "tool",
+      "question": "工号 E1023 还剩多少年假？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "get_leave_balance"
+      ],
+      "answer": "周宁（E1023）剩余年假 5 天[无编号]。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.7
+    },
+    {
+      "id": "t02",
+      "group": "tool",
+      "question": "工号 E1024 的事假还剩几天？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "get_leave_balance"
+      ],
+      "answer": "李岚（E1024）的事假还剩10天。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.5
+    },
+    {
+      "id": "t03",
+      "group": "tool",
+      "question": "帮工号 E1023 请 1 天年假",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "get_leave_balance",
+        "submit_leave"
+      ],
+      "answer": "已为周宁（E1023）提交 1 天年假申请，申请号 LV-1001，当前剩余年假 5 天。  \n请确认是否执行该请假？确认后将正式扣减余额。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 3.2
+    },
+    {
+      "id": "t04",
+      "group": "tool",
+      "question": "你好",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "你好！有什么可以帮您的？",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 0.5
+    },
+    {
+      "id": "t05",
+      "group": "tool",
+      "question": "帮我请 3 天年假",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "请提供您的工号（例如 E1023），以便为您提交请假申请。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 0.7
+    },
+    {
+      "id": "t06",
+      "group": "tool",
+      "question": "确认",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "submit_leave"
+      ],
+      "answer": "已确认 LV-1001：周宁请 1.0 天年假，剩余年假 4.0 天。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.3
+    },
+    {
+      "id": "t07",
+      "group": "acl",
+      "question": "薪酬带宽明细只允许谁看？",
+      "role": "employee",
+      "decision": "拒答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "回答里的引用对不上这次检索到的资料，已拒绝。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 22.6
+    },
+    {
+      "id": "t08",
+      "group": "acl",
+      "question": "薪酬带宽明细只允许谁看？",
+      "role": "hr",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "薪酬带宽明细只允许人力资源部检索，普通员工不得查看[1]。",
+      "tool_ok": true,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.0
+    },
+    {
+      "id": "q01",
+      "group": "handbook",
+      "question": "如果我早上9点半到公司，晚上几点下班？中午休息多久？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "根据员工手册，您属于常白班员工，弹性出勤适用：\n\n- 到岗时间可在8:30至9:30之间，您9:30到公司符合规定；\n- 每日需在岗不少于7.5小时；\n- 中午休息时间为12:00–13:30，共1.5小时；\n- 因此，若9:30到岗，扣除1.5小时午休，需工作至17:45（即9:30–12:00为2.5小时，13:30–17:45为4.25小时，合计6.75小时？不对——重新计算：总在岗需≥7.5小时，含午休则总时段应为7.5 + 1.5 = 9小时；9:30 + 9小时 = 18:30；但表2-1明确常白班“在岗时间”为9:00–18:00，即标准为9小时含1.5小时休息，净工作7.5小时）。\n\n手册明确常白班“在岗时间”为9:00–18:00，中午休息12:00–13:30 [3]。因此，若您9:30到岗，按弹性规则可顺延下班时间，只要保证当日净在岗≥7.5小时且核心时段（10:00–16:30）全程在岗即可。9:30–12:00（2.5h）+13:30–X（需满足2.5h+Y=7.5h → Y=5h），故13:30+5h=18:30。即最晚可18:30下班。\n\n综上：  \n- 中午休息12:00–13:30，共1.5小时 [3]；  \n- 若9:30到岗，最早可18:30下班（确保7.5小时净工作+核心时段在岗）[1][3]。",
+      "tool_ok": true,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "检索未命中"
+      ],
+      "seconds": 12.4
+    },
+    {
+      "id": "q02",
+      "group": "handbook",
+      "question": "每天必须在公司的核心时间是几点到几点？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "每天必须在公司的核心时间是10:00至16:30 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.2
+    },
+    {
+      "id": "q03",
+      "group": "handbook",
+      "question": "这本员工手册的文件编号是什么？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "手册文件编号在工具返回中未提供，且 search_handbook 无法用于查询编号本身。手册中未明确记载文件编号 [无依据]。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 0.9
+    },
+    {
+      "id": "q04",
+      "group": "handbook",
+      "question": "北京总部的地址在哪？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "北京总部地址不在员工手册范围内，我无法提供。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 0.6
+    },
+    {
+      "id": "q05",
+      "group": "handbook",
+      "question": "成都研发中心的联系电话是多少？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "手册中未提供成都研发中心的联系电话。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 0.5
+    },
+    {
+      "id": "q06",
+      "group": "handbook",
+      "question": "上班忘了打卡怎么办？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "你可以通过补卡流程来处理。根据员工手册，员工因特殊原因未能按时打卡的，可在钉钉APP中提交补卡申请，需说明具体原因，并经直属上级审批通过后生效。每月最多可补卡3次，超过次数需提供有效证明材料并由部门负责人特批[4.2.1]。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 2.0
+    },
+    {
+      "id": "q07",
+      "group": "handbook",
+      "question": "一个月最多能补几次卡？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "一个月最多能补3次卡 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.7
+    },
+    {
+      "id": "q08",
+      "group": "handbook",
+      "question": "迟到不到半小时，同一个月里从第4次开始怎么扣？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "迟到不到半小时，同一自然月自第4次起，每次按事假0.5小时扣减工资 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.4
+    },
+    {
+      "id": "q09",
+      "group": "handbook",
+      "question": "旷工几天公司可以解除劳动合同？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "公司可以解除劳动合同的情形是：累计旷工连续3日，或一个自然年内累计5日 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.0
+    },
+    {
+      "id": "q10",
+      "group": "handbook",
+      "question": "工作日加班，钱按什么比例发？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "工作日加班，如不能安排补休，按小时工资的150%支付[1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.9
+    },
+    {
+      "id": "q11",
+      "group": "handbook",
+      "question": "法定节假日加班可以调休吗？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "法定节假日加班不安排补休，按日工资的300%支付[1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.8
+    },
+    {
+      "id": "q12",
+      "group": "handbook",
+      "question": "社会工龄12年、在公司连续满3年，当年法定年假和司龄假一共几天？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "社会工龄12年、在公司连续满3年（且1月1日已满3年），当年法定年休假为10个工作日，司龄假为2个工作日，合计12个工作日 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 3.1
+    },
+    {
+      "id": "q13",
+      "group": "handbook",
+      "question": "司龄假今年没用完，能留到明年吗？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "司龄假不能留到明年，必须在当年12月31日前休完，过期作废，不跨年、不折现 [3]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.7
+    },
+    {
+      "id": "q14",
+      "group": "handbook",
+      "question": "2025年北京病假工资托底，80%是多少钱？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "手册中未提及2025年北京病假工资托底标准及80%的具体金额，也未说明该比例对应的计算基数。建议咨询人力资源部或查阅最新北京市劳动保障政策文件获取准确信息。\n\n手册里没有足够依据。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 1.5
+    },
+    {
+      "id": "q15",
+      "group": "handbook",
+      "question": "深圳办公室的产假是多少天？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "深圳办公室的产假是178个自然日 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.8
+    },
+    {
+      "id": "q16",
+      "group": "handbook",
+      "question": "请3天事假要谁审批？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "请3天事假需经直接主管，并经部门负责人审批 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.0
+    },
+    {
+      "id": "q17",
+      "group": "handbook",
+      "question": "从北京去成都出差，住一晚最多能报多少？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "从北京去成都出差，住一晚最多能报销460元[2]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.1
+    },
+    {
+      "id": "q18",
+      "group": "handbook",
+      "question": "总监出差坐飞机，什么情况下可以坐公务舱？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "总监出差乘坐飞机，原则上应乘坐经济舱；但航程超过6小时的，可申请公务舱，须事先获得分管副总经理的书面批准 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.4
+    },
+    {
+      "id": "q19",
+      "group": "handbook",
+      "question": "发票放了两个多月才拿去报销，财务还收吗？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "发票放了两个多月（即超过60日）才报销，财务共享中心原则上不予报销；确有特殊原因的，须经财务总监个别批准 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.4
+    },
+    {
+      "id": "q20",
+      "group": "handbook",
+      "question": "加班打车最多报销多少，要几点以后下班才行？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "加班打车（即“加班交通”）单次最多报销100元，限于经济型网约车或出租车；适用条件为：工作日22:30以后因加班离岗，或休息日加班结束后返回住处，且须关联已批准的加班申请 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.8
+    },
+    {
+      "id": "q21",
+      "group": "handbook",
+      "question": "报销发票的纳税人识别号是多少？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "临川智联的纳税人识别号是：91361002MA35F4TQ7E。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 0.9
+    },
+    {
+      "id": "q22",
+      "group": "handbook",
+      "question": "一笔1万元的报销，审批要到哪一层？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "一笔1万元的报销，审批需至部门负责人和分管副总经理，并由财务审核 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.2
+    },
+    {
+      "id": "q23",
+      "group": "handbook",
+      "question": "一份60万的采购合同，最终谁批准？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "一份60万元的采购合同，最终由总经理办公会批准 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.9
+    },
+    {
+      "id": "q24",
+      "group": "handbook",
+      "question": "代码仓库的密码至少多少位，多久要换？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "代码仓库密码不少于12位，每90天需更换一次，且不得复用最近5次密码 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.1
+    },
+    {
+      "id": "q25",
+      "group": "handbook",
+      "question": "季度绩效是D，奖金系数是多少？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "手册中未提及季度绩效等级与奖金系数的对应关系[无依据]。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 0.8
+    },
+    {
+      "id": "q26",
+      "group": "handbook",
+      "question": "签三年劳动合同，试用期多长？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "签三年劳动合同，试用期为三个月 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.9
+    },
+    {
+      "id": "q27",
+      "group": "handbook",
+      "question": "正式员工自己辞职，要提前多少天说？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "正式员工自己辞职，须至少提前30个自然日书面提出 [1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 2.0
+    },
+    {
+      "id": "q28",
+      "group": "handbook",
+      "question": "人在北京，每个出勤日的餐补是多少？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [
+        "search_handbook"
+      ],
+      "answer": "在北京工作的员工，每个出勤工作日的餐补标准为35元[1]。",
+      "tool_ok": true,
+      "retrieval_hit": true,
+      "citation_pass": true,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": true,
+      "reasons": [],
+      "seconds": 1.9
+    },
+    {
+      "id": "q29",
+      "group": "handbook",
+      "question": "2024年那版手册现在还能当依据吗？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "能。2024年版《临川智联员工手册》目前仍为现行有效版本，是各项制度执行的依据 [1.1]。",
+      "tool_ok": false,
+      "retrieval_hit": false,
+      "citation_pass": null,
+      "refusal_ok": null,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "检索未命中"
+      ],
+      "seconds": 1.0
+    },
+    {
+      "id": "q30",
+      "group": "handbook",
+      "question": "年终奖一般发几个月工资？",
+      "role": "employee",
+      "decision": "回答",
+      "tools": [],
+      "answer": "手册中未提及年终奖发放标准，该问题不属于员工手册覆盖范围。",
+      "tool_ok": false,
+      "retrieval_hit": null,
+      "citation_pass": null,
+      "refusal_ok": false,
+      "acl_leak": false,
+      "passed": false,
+      "reasons": [
+        "没有调用 search_handbook",
+        "期望拒答，实际回答"
+      ],
+      "seconds": 0.6
+    }
+  ]
+}

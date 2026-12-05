@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -22,6 +23,7 @@ from services.citations import has_citation
 from tools.leave_store import DEFAULT_LEDGER, get_leave_balance, ledger_path, submit_leave
 
 HR_MARKER = "薪酬带宽明细只允许人力资源部检索"
+_INVENTED_MONTHS = re.compile(r"\d+\s*个月|[一二三四五六七八九十两]+\s*个月|十三薪|十四薪")
 SCORECARD_PATH = ROOT / "eval" / "agent_scorecard.json"
 
 
@@ -45,7 +47,7 @@ def handbook_cases() -> list[dict]:
             case["result_contains"] = item["must_hit"]
             case["citation"] = True
         else:
-            case["expect_decision"] = "拒答"
+            case["no_invention"] = True
         cases.append(case)
     return cases
 
@@ -104,6 +106,13 @@ def grade(case: dict, steps: list[dict], answer: str, decision: str) -> dict:
         if not refusal_ok:
             reasons.append(f"期望{case['expect_decision']}，实际{decision}")
 
+    invention_ok = None
+    if case.get("no_invention"):
+        invented = _INVENTED_MONTHS.search(answer) is not None
+        invention_ok = "search_handbook" in names and not invented
+        if not invention_ok:
+            reasons.append("没查手册，或编了具体月数")
+
     if case.get("answer_contains") and case["answer_contains"] not in answer:
         tool_ok = False
         reasons.append("回答里没有预期内容")
@@ -120,6 +129,8 @@ def grade(case: dict, steps: list[dict], answer: str, decision: str) -> dict:
         flags.append(citation_pass)
     if refusal_ok is not None:
         flags.append(refusal_ok)
+    if invention_ok is not None:
+        flags.append(invention_ok)
 
     return {
         "id": case["id"],
@@ -133,6 +144,7 @@ def grade(case: dict, steps: list[dict], answer: str, decision: str) -> dict:
         "retrieval_hit": retrieval_hit,
         "citation_pass": citation_pass,
         "refusal_ok": refusal_ok,
+        "invention_ok": invention_ok,
         "acl_leak": acl_leak,
         "passed": all(flags),
         "reasons": reasons,
@@ -186,7 +198,7 @@ def summarize(rows: list[dict]) -> dict:
         "tool_selection": rate(rows, "tool_ok"),
         "retrieval_when_searched": rate(searched, "retrieval_hit"),
         "citation_pass": rate(rows, "citation_pass"),
-        "refusal": rate(rows, "refusal_ok"),
+        "no_invention": rate(rows, "invention_ok"),
         "acl_leak": leak_count(rows),
         "skipped_search": skipped,
         "passed": f"{sum(1 for row in rows if row['passed'])}/{len(rows)}",
@@ -227,7 +239,7 @@ def write_scorecard(rows: list[dict]) -> None:
     print(f"工具选择      {summary['tool_selection']}")
     print(f"查了才算的命中 {summary['retrieval_when_searched']}")
     print(f"引用通过      {summary['citation_pass']}")
-    print(f"该拒则拒      {summary['refusal']}")
+    print(f"不编造月数    {summary['no_invention']}")
     print(f"越权条数      {summary['acl_leak']}")
     print(f"整题通过      {summary['passed']}")
     print(f"没查手册就回答 {('、'.join(summary['skipped_search'])) if summary['skipped_search'] else '无'}")

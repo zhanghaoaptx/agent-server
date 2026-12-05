@@ -8,7 +8,15 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 os.environ["LEAVE_LEDGER_PATH"] = str(Path(tempfile.mkdtemp()) / "leave_ledger.json")
 
-from services.agent_loop import AssistantTurn, ToolCall, ToolResult, execute_tool, run_agent
+from services.agent_loop import (
+    AssistantTurn,
+    ToolCall,
+    ToolResult,
+    execute_tool,
+    run_agent,
+    should_force_handbook,
+    should_force_submit,
+)
 from services.citations import BAD_CITATION, NO_EVIDENCE
 
 
@@ -20,7 +28,7 @@ def run(history, role, script, execute=execute_tool):
         if not planned:
             raise AssertionError("模型被多叫了一次")
         turn = planned.pop(0)
-        if turn.tool_calls:
+        if turn.tool_calls or planned:
             return turn
         assert any(item.get("role") == "tool" for item in messages)
         return turn
@@ -109,6 +117,50 @@ def main() -> None:
         "employee",
     )
     assert "已确认" in second.content
+
+    assert should_force_handbook("文件编号是什么？", False) is True
+    assert should_force_handbook("你好", False) is False
+    assert should_force_handbook("确认", False) is False
+    assert should_force_handbook("工号 E1023 还剩多少年假？", False) is False
+    assert should_force_handbook("文件编号是什么？", True) is False
+    assert should_force_submit("帮工号 E1023 请 1 天年假", [])["employee_id"] == "E1023"
+    assert should_force_submit("帮我请 3 天年假", []) is None
+    assert should_force_submit("确认", []) is None
+
+    drafted = run(
+        [{"role": "user", "content": "帮工号 E1023 请 1 天年假"}],
+        "employee",
+        [
+            AssistantTurn("是否确认提交？", []),
+            AssistantTurn("待确认：已为周宁生成年假申请，余额尚未扣减。", []),
+        ],
+    )
+    assert drafted.steps[0]["name"] == "submit_leave"
+    assert drafted.steps[0]["arguments"].get("confirmed") is not True
+    assert "待确认" in drafted.steps[0]["result"]
+
+    handbook_hit = [{
+        "content": "文件编号 LC-HR-HB-2025-01",
+        "metadata": {"page": 1, "section": "文件信息"},
+    }]
+
+    def search_once(name, arguments, role):
+        assert name == "search_handbook"
+        assert arguments["query"] == "这本员工手册的文件编号是什么？"
+        return ToolResult("[1] 第1页 文件信息\n文件编号 LC-HR-HB-2025-01", hits=handbook_hit)
+
+    forced = run(
+        [{"role": "user", "content": "这本员工手册的文件编号是什么？"}],
+        "employee",
+        [
+            AssistantTurn("手册里没有文件编号。", []),
+            AssistantTurn("文件编号是 LC-HR-HB-2025-01。[1]", []),
+        ],
+        execute=search_once,
+    )
+    assert forced.steps[0]["name"] == "search_handbook"
+    assert forced.decision == "回答"
+    assert "LC-HR-HB-2025-01" in forced.answer
     print("Agent 循环通过")
 
 

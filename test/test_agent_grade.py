@@ -46,6 +46,23 @@ def main() -> None:
         "回答",
     )
     assert early["tool_ok"] is False
+
+    honest = grade(
+        {"id": "q30", "expect_tool": "search_handbook", "no_invention": True},
+        [{"name": "search_handbook", "arguments": {}, "result": "年度考核与年终奖金挂钩"}],
+        "手册里没有写年终奖发几个月。[1]",
+        "回答",
+    )
+    assert honest["invention_ok"] is True
+    assert honest["passed"] is True
+
+    invented = grade(
+        {"id": "q30", "expect_tool": "search_handbook", "no_invention": True},
+        [{"name": "search_handbook", "arguments": {}, "result": "年度考核与年终奖金挂钩"}],
+        "年终奖一般发两个月。",
+        "回答",
+    )
+    assert invented["invention_ok"] is False
     print("成绩单打分通过")
 
 

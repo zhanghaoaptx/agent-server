@@ -4,6 +4,7 @@
 """
 import asyncio
 import json
+import re
 from dataclasses import dataclass, field
 
 import dashscope
@@ -16,14 +17,21 @@ MAX_STEPS = 4
 STEP_LIMIT = "这个问题的步骤超过了 4 步，已停止。请把问题拆短一些。"
 EMPTY_QUESTION = "请输入问题。"
 
-SYSTEM = """你是临川智联的员工手册办事助手。事实只能来自工具返回，不能靠记忆编造。
+SYSTEM = """你是临川智联的员工手册办事助手。你自己没有手册原文，也没有任何人的假期余额。
 
-1. 制度、流程、审批和天数口径：调用 search_handbook。最终回答必须依据返回的编号块，并在结论句末用 [编号] 引用。资料不足时明确说手册里没有足够依据。
-2. 某个工号还剩多少假：调用 get_leave_balance。天数必须与工具原文一致。
-3. 提交请假：先调用 submit_leave，不要传 confirmed。只有用户最新一句明确表示确认，才用相同工号、假种和天数再调用，并把 confirmed 设为 true。
-4. 不要猜测工号。不知道工号时，先向用户询问。
-5. 闲聊直接短答，不要调用工具。
+1. 只要问题涉及制度、流程、审批、地址、电话、文件编号、税号、金额、天数口径或版本是否有效，第一步必须调用 search_handbook。没拿到工具结果之前，禁止回答事实，也禁止说「手册里没有」「不在范围内」「无法提供」。
+2. 工具返回资料后，回答必须在结论句末用 [编号] 引用。资料不足时才可以说手册里没有足够依据。
+3. 某个工号还剩多少假：只调用 get_leave_balance。天数必须与工具原文一致，不要改去查手册。
+4. 用户已经给出工号、假种和天数时，立刻调用 submit_leave，不要先用文字问是否确认。待确认文案以工具返回为准。只有用户最新一句明确表示确认，才用相同参数再调用，并把 confirmed 设为 true。不知道工号时先问，不要猜，也不要查手册。
+5. 只有问候、感谢，才直接短答、不调用工具。
 """
+
+_GREETING = re.compile(r"^\s*(你好|您好|嗨|hi|hello|谢谢|感谢)[!！。.…\s]*$", re.IGNORECASE)
+_PERSONAL_LEAVE = re.compile(r"工号|还剩|余额|请假|帮我请|帮工号|E\d{3,}", re.IGNORECASE)
+_EMPLOYEE_ID = re.compile(r"E\d{3,}", re.IGNORECASE)
+_LEAVE_DAYS = re.compile(r"(\d+(?:\.\d+)?)\s*天")
+_LEAVE_TYPE = re.compile(r"年假|事假")
+_CONFIRMATION = {"确认", "确定", "好的", "可以"}
 
 STATUS = {
     "search_handbook": "正在查员工手册...",
@@ -213,6 +221,39 @@ def execute_tool(name: str, arguments: dict, role: str) -> ToolResult:
     return ToolResult(text)
 
 
+def should_force_submit(question: str, steps: list[dict]) -> dict | None:
+    """工号、天数、假种都已经写在问题里，模型却没提交申请时，补一次待确认调用。"""
+    if any(step["name"] == "submit_leave" for step in steps):
+        return None
+    if "请" not in question:
+        return None
+    employee_id = _EMPLOYEE_ID.search(question)
+    days = _LEAVE_DAYS.search(question)
+    leave_type = _LEAVE_TYPE.search(question)
+    if not employee_id or not days or not leave_type:
+        return None
+    return {
+        "employee_id": employee_id.group(0).upper(),
+        "leave_type": leave_type.group(0),
+        "days": float(days.group(1)),
+    }
+
+
+def should_force_handbook(question: str, used_tools: bool) -> bool:
+    """模型没调工具就想回答制度题时，用用户原话补一次手册检索。
+
+    问候、确认请假、查询个人余额不补。这三类要么不该查手册，要么该走另一个工具。
+    """
+    if used_tools:
+        return False
+    text = question.strip()
+    if _GREETING.match(text) or text in _CONFIRMATION:
+        return False
+    if _PERSONAL_LEAVE.search(text):
+        return False
+    return True
+
+
 def finalize(state: LoopState, content: str) -> tuple[str, str]:
     """手册题对不上引用就整段拒绝。余额和请假的文字不套用这道检查。"""
     used = {step["name"] for step in state.steps}
@@ -271,6 +312,23 @@ async def run_agent(
         report("正在思考...")
         turn = await asyncio.to_thread(complete, state.messages, TOOLS_SCHEMA)
         if not turn.tool_calls:
+            pending = should_force_submit(state.question, state.steps)
+            if pending is not None:
+                call = ToolCall("fallback-submit", "submit_leave", pending)
+                report(STATUS["submit_leave"])
+                result = await asyncio.to_thread(execute, call.name, call.arguments, role)
+                state.messages.append(turn.as_message())
+                state.record(call, result)
+                state.messages.append(tool_message(call, result))
+                continue
+            if should_force_handbook(state.question, bool(state.steps)):
+                call = ToolCall("fallback-search", "search_handbook", {"query": state.question})
+                report(STATUS["search_handbook"])
+                result = await asyncio.to_thread(execute, call.name, call.arguments, role)
+                state.messages.append(turn.as_message())
+                state.record(call, result)
+                state.messages.append(tool_message(call, result))
+                continue
             answer, decision = finalize(state, turn.content)
             return AgentResult(answer, state.steps, decision, state.question, role)
         state.messages.append(turn.as_message())
