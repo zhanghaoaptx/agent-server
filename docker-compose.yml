@@ -1,0 +1,17 @@
+services:
+  agent:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      HF_ENDPOINT: https://hf-mirror.com
+    volumes:
+      # 手册、假期账本和向量库都留在本机 data 目录，重启不会把请假单丢掉。
+      - ./data:/app/data
+      - hf-cache:/root/.cache/huggingface
+
+volumes:
+  hf-cache:

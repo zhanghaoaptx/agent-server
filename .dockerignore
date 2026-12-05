@@ -1,0 +1,13 @@
+.git
+venv
+.venv
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.env
+data/qdrant_storage
+*.pdf
+.DS_Store
+eval/agent_scorecard.json
+eval/agent_scorecard_before.json

@@ -36,5 +36,11 @@ async def chat(req: ChatRequest):
     return StreamingResponse(generate_stream(req.messages, req.role), media_type="text/event-stream")
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # 本机默认只听 127.0.0.1。容器里要设 HOST=0.0.0.0，端口映射才进得来。
+    uvicorn.run(
+        app,
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "8000")),
+    )
