@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Dict
@@ -7,6 +9,8 @@ from contextlib import asynccontextmanager
 
 from services.agent import generate_stream
 from pipelines.ingest_pipeline import ingest_from_json
+
+WEB_INDEX = Path(__file__).resolve().parent / "web" / "index.html"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,6 +25,11 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 class ChatRequest(BaseModel):
     messages: List[Dict[str, str]]
     role: str = "employee"
+
+@app.get("/")
+def index():
+    return FileResponse(WEB_INDEX)
+
 
 @app.post("/api/chat")
 async def chat(req: ChatRequest):

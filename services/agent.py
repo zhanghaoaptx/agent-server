@@ -5,12 +5,30 @@ from services.agent_loop import AgentResult, run_agent
 from services.trace import format_agent_trace
 
 
-def make_sse(content: str, is_status: bool = False) -> str:
-    if is_status:
-        payload = json.dumps({"type": "status", "content": content}, ensure_ascii=False)
+def make_sse(content: str, is_status: bool = False, trace: dict | None = None) -> str:
+    if trace is not None:
+        payload = {"type": "trace", **trace}
+    elif is_status:
+        payload = {"type": "status", "content": content}
     else:
-        payload = json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False)
-    return f"data: {payload}\n\n"
+        payload = {"choices": [{"delta": {"content": content}}]}
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def trace_payload(result: AgentResult) -> dict:
+    """给页面的轨迹。工具原文只留一段，避免把整本手册推到浏览器。"""
+    steps = []
+    for step in result.steps:
+        steps.append({
+            "name": step["name"],
+            "arguments": step["arguments"],
+            "result": " ".join(step["result"].split())[:180],
+        })
+    return {
+        "content": format_agent_trace(result.question, result.role, result.steps, result.decision),
+        "decision": result.decision,
+        "steps": steps,
+    }
 
 
 async def generate_stream(history_messages: list, role: str = "employee"):
@@ -34,6 +52,7 @@ async def generate_stream(history_messages: list, role: str = "employee"):
                 break
             if isinstance(item, AgentResult):
                 print(format_agent_trace(item.question, item.role, item.steps, item.decision))
+                yield make_sse("", trace=trace_payload(item))
                 yield make_sse(item.answer)
                 yield "data: [DONE]\n\n"
                 break

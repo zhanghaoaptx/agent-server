@@ -15,6 +15,14 @@
       }
     }
   },
-  "pending": {},
+  "pending": {
+    "E1023": {
+      "request_id": "LV-1001",
+      "employee_id": "E1023",
+      "name": "周宁",
+      "leave_type": "年假",
+      "days": 1.0
+    }
+  },
   "requests": []
 }

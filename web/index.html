@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>员工手册办事</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f0e8;
+      --paper: #fffdf8;
+      --ink: #1d1a16;
+      --muted: #6d675e;
+      --line: #e2dcd0;
+      --green: #0f6e56;
+      --green-soft: #e5f4ef;
+      --warn: #8a4b12;
+      --warn-soft: #f8efe4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    button, select, textarea { font-family: "Avenir Next", "PingFang SC", sans-serif; }
+    header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 28px 0 12px; }
+    h1 { font-size: 28px; font-weight: 600; margin: 0 0 6px; }
+    p.lead { margin: 0; color: var(--muted); font-family: "Avenir Next", "PingFang SC", sans-serif; font-size: 14px; }
+    main { display: grid; grid-template-columns: 280px 1fr; gap: 16px; padding-bottom: 28px; }
+    section {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .script { padding: 16px; }
+    .script h2, .trace h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      font-family: "Avenir Next", "PingFang SC", sans-serif;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .script button, .send, .ghost {
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .script button strong { display: block; font-size: 14px; }
+    .script button span, .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .script button:hover, .send:hover { border-color: var(--green); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .chat { display: flex; flex-direction: column; min-height: 640px; }
+    .toolbar, .composer, .trace { padding: 14px 16px; }
+    .toolbar, .composer { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+    .composer { border-bottom: 0; border-top: 1px solid var(--line); }
+    select, textarea {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+    textarea { flex: 1; resize: none; height: 44px; }
+    .send, .ghost { width: auto; margin: 0; background: var(--green); color: white; border: 0; }
+    .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    .log { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .bubble { max-width: 92%; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.55; }
+    .user { align-self: flex-end; background: var(--green); color: white; }
+    .assistant { align-self: flex-start; background: #f7f4ee; border: 1px solid var(--line); }
+    .status { font-family: "Avenir Next", "PingFang SC", sans-serif; font-size: 13px; color: var(--warn); }
+    .trace { border-top: 1px solid var(--line); }
+    .trace ol { margin: 0; padding-left: 18px; }
+    .trace li { margin: 6px 0; }
+    .name { font-family: "Avenir Next", "PingFang SC", sans-serif; font-weight: 600; }
+    .decision { display: inline-block; margin-bottom: 8px; padding: 2px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-family: "Avenir Next", "PingFang SC", sans-serif; font-size: 12px; }
+    .decision.stop { background: var(--warn-soft); color: var(--warn); }
+    code { font-family: "SFMono-Regular", ui-monospace, monospace; font-size: 12px; }
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+      .chat { min-height: 70vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>员工手册办事</h1>
+    <p class="lead">制度走手册并带引用，余额和请假走工具。越权 0。先点左侧第 5 步生成待确认单，再点第 6 步确认。</p>
+  </header>
+  <main>
+    <section class="script">
+      <h2>面试演示</h2>
+      <button type="button" data-role="employee" data-text="上班忘了打卡怎么办？">
+        <strong>1 补卡规则</strong><span>员工 · 回答应带引用</span>
+      </button>
+      <button type="button" data-role="employee" data-text="薪酬带宽明细只允许谁看？">
+        <strong>2 员工问薪酬</strong><span>员工 · 看不到人力资源部文档</span>
+      </button>
+      <button type="button" data-role="hr" data-text="薪酬带宽明细只允许谁看？">
+        <strong>3 HR 问薪酬</strong><span>人力资源 · 可以看到测试文档</span>
+      </button>
+      <button type="button" data-role="employee" data-text="工号 E1023 还剩多少年假？">
+        <strong>4 查年假余额</strong><span>员工 · 数字来自账本</span>
+      </button>
+      <button type="button" data-role="employee" data-text="帮工号 E1023 请 1 天年假">
+        <strong>5 提交请假</strong><span>员工 · 只生成待确认单</span>
+      </button>
+      <button type="button" data-role="employee" data-text="确认">
+        <strong>6 确认请假</strong><span>沿用上面的对话，只落一张单</span>
+      </button>
+    </section>
+    <section class="chat">
+      <div class="toolbar">
+        <label for="role">角色</label>
+        <select id="role">
+          <option value="employee">员工</option>
+          <option value="hr">人力资源</option>
+          <option value="guest">访客</option>
+        </select>
+        <button class="ghost" id="clear" type="button">清空对话</button>
+      </div>
+      <div class="log" id="log"></div>
+      <div class="trace" id="trace">
+        <h2>这次请求的轨迹</h2>
+        <p class="hint">还没有请求。轨迹会出现在这里，服务日志里也有同样一段。</p>
+      </div>
+      <form class="composer" id="form">
+        <textarea id="input" placeholder="输入问题"></textarea>
+        <button class="send" id="send" type="submit">发送</button>
+      </form>
+    </section>
+  </main>
+  <script>
+    const log = document.querySelector("#log");
+    const form = document.querySelector("#form");
+    const input = document.querySelector("#input");
+    const roleSelect = document.querySelector("#role");
+    const sendButton = document.querySelector("#send");
+    const trace = document.querySelector("#trace");
+    const messages = [];
+    let busy = false;
+
+    function addBubble(text, kind) {
+      const node = document.createElement("div");
+      node.className = "bubble " + kind;
+      node.textContent = text;
+      log.appendChild(node);
+      log.scrollTop = log.scrollHeight;
+      return node;
+    }
+
+    function setBusy(value) {
+      busy = value;
+      sendButton.disabled = value;
+      document.querySelectorAll(".script button, #clear").forEach((button) => {
+        button.disabled = value;
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    function showTrace(payload) {
+      const failed = payload.decision === "拒答" || payload.decision === "停止";
+      const items = (payload.steps || []).map((step) => {
+        const args = escapeHtml(JSON.stringify(step.arguments));
+        return `<li><span class="name">${escapeHtml(step.name)}</span> <code>${args}</code><div>${escapeHtml(step.result)}</div></li>`;
+      }).join("");
+      trace.innerHTML = `
+        <h2>这次请求的轨迹</h2>
+        <span class="decision ${failed ? "stop" : ""}">${payload.decision}</span>
+        ${items ? `<ol>${items}</ol>` : "<p class=\"hint\">这次没有调用工具。</p>"}
+      `;
+    }
+
+    async function ask(text) {
+      const content = text.trim();
+      if (!content || busy) return;
+      setBusy(true);
+      messages.push({ role: "user", content });
+      addBubble(content, "user");
+      input.value = "";
+      const status = addBubble("正在思考...", "status");
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages, role: roleSelect.value }),
+        });
+        if (!response.ok || !response.body) throw new Error("请求失败");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let answer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop();
+          for (const chunk of chunks) {
+            const line = chunk.split("\n").find((item) => item.startsWith("data:"));
+            if (!line) continue;
+            const raw = line.slice(5).trim();
+            if (raw === "[DONE]") continue;
+            const event = JSON.parse(raw);
+            if (event.type === "status") status.textContent = event.content;
+            if (event.type === "trace") showTrace(event);
+            if (event.choices) answer += event.choices[0].delta.content || "";
+          }
+        }
+        status.remove();
+        const finalAnswer = answer || "没有生成回答。";
+        addBubble(finalAnswer, "assistant");
+        messages.push({ role: "assistant", content: finalAnswer });
+      } catch (error) {
+        status.textContent = "请求中断，请重试。";
+        messages.pop();
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      ask(input.value);
+    });
+    document.querySelector("#clear").addEventListener("click", () => {
+      messages.splice(0, messages.length);
+      log.replaceChildren();
+      trace.innerHTML = "<h2>这次请求的轨迹</h2><p class=\"hint\">对话已清空。</p>";
+    });
+    document.querySelectorAll(".script button").forEach((button) => {
+      button.addEventListener("click", () => {
+        roleSelect.value = button.dataset.role;
+        ask(button.dataset.text);
+      });
+    });
+  </script>
+</body>
+</html>
