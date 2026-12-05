@@ -1,7 +1,25 @@
-"""进程内工具表。Agent 循环下一步会按名字从 TOOLS_MAP 里取函数来执行。"""
+"""给模型看的工具说明书，以及名字到函数的对照表。
+
+search_handbook 不放进 TOOLS_MAP。它必须使用本次请求的角色做权限过滤，
+角色由服务端传入，不能让模型自己填。
+"""
 from .leave_store import get_leave_balance, submit_leave
 
 TOOLS_SCHEMA = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_handbook",
+            "description": "检索员工手册。用于考勤、补卡、假期规则、差旅、报销等制度问题。不要用它查某个工号还剩多少天。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "要在手册里查的完整问题"}
+                },
+                "required": ["query"],
+            },
+        },
+    },
     {
         "type": "function",
         "function": {

@@ -40,6 +40,11 @@ def format_context(results: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
+def has_citation(answer: str) -> bool:
+    """回答里是否写了 [1] 这种编号。"""
+    return _CITE.search(answer) is not None
+
+
 def citation_problems(answer: str, results: list[dict]) -> list[str]:
     """返回对不上的引用。空列表表示引用都落在这次的块里。"""
     context = "\n".join(item["content"] for item in evidence_blocks(results))

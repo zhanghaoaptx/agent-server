@@ -1,4 +1,5 @@
 """一次问答的分段记录。出错时看「第一处」，不用把整段回答重读一遍。"""
+import json
 
 
 def locate_failure(allowed: list, vector_count: int, context_count: int, problems: list[str]) -> str:
@@ -40,4 +41,21 @@ def format_trace(
         f"引用校验: {citation}",
         f"第一处: {stop or '没有失败'}",
     ]
+    return "\n".join(lines)
+
+
+def format_agent_trace(question: str, role: str, steps: list[dict], decision: str) -> str:
+    """一次请求里模型实际调了哪些工具。面试时拿这条讲失败停在哪。"""
+    lines = [
+        "—— Agent 轨迹 ——",
+        f"问题: {question}",
+        f"角色: {role}",
+    ]
+    if not steps:
+        lines.append("工具: 无")
+    for index, step in enumerate(steps, start=1):
+        arguments = json.dumps(step["arguments"], ensure_ascii=False)
+        preview = " ".join(step["result"].split())[:80]
+        lines.append(f"{index}. {step['name']} {arguments} → {preview}")
+    lines.append(f"结果: {decision}")
     return "\n".join(lines)

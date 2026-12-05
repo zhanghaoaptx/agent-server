@@ -1,13 +1,9 @@
-# services/agent.py
+import asyncio
 import json
-import dashscope
-from starlette.concurrency import run_in_threadpool
-from core.config import settings
-from services.citations import BAD_CITATION, NO_EVIDENCE, citation_problems, evidence_blocks, format_context
-from services.rag import rag_engine
-from services.trace import format_trace
 
-dashscope.api_key = settings.DASHSCOPE_API_KEY
+from services.agent_loop import AgentResult, run_agent
+from services.trace import format_agent_trace
+
 
 def make_sse(content: str, is_status: bool = False) -> str:
     if is_status:
@@ -16,67 +12,31 @@ def make_sse(content: str, is_status: bool = False) -> str:
         payload = json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False)
     return f"data: {payload}\n\n"
 
-def manage_context(messages: list, max_turns: int = 6) -> list:
-    if len(messages) <= max_turns: return messages
-    return messages[-max_turns:]
 
 async def generate_stream(history_messages: list, role: str = "employee"):
+    """状态句和最终回答共用同一个循环。状态先放进队列，页面才能在模型返回前看到。"""
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def drive() -> None:
+        try:
+            result = await run_agent(history_messages, role, on_status=queue.put_nowait)
+            await queue.put(result)
+        except Exception as exc:
+            await queue.put(exc)
+
+    task = asyncio.create_task(drive())
     try:
-        safe_messages = manage_context(history_messages, max_turns=6)
-        user_query = safe_messages[-1]["content"]
-        yield make_sse("正在思考...", is_status=True)
-
-        # 1. RAG 检索。权限在取前 30 块时就过滤，重排只看这个角色能看的块。
-        search_results, trace_info = await run_in_threadpool(
-            lambda: rag_engine.search_reranked(user_query, top_k=3, role=role)
-        )
-        kept = evidence_blocks(search_results)
-        labels = []
-        for index, item in enumerate(kept, start=1):
-            meta = item.get("metadata") or {}
-            place = meta.get("section") or meta.get("chapter") or ""
-            labels.append(f"[{index}] 第{meta.get('page')}页 {place}".strip())
-
-        def emit(problems: list[str]) -> None:
-            print(format_trace(
-                user_query,
-                role,
-                trace_info["allowed"],
-                trace_info["vector_count"],
-                trace_info["rerank"],
-                labels,
-                problems,
-            ))
-
-        if not kept:
-            emit([])
-            yield make_sse(NO_EVIDENCE)
-            yield "data: [DONE]\n\n"
-            return
-
-        system_content = (
-            "请只根据下面带编号的资料回答，并在结论句末用 [编号] 标明来自哪一块。"
-            "不要编资料里没有的例子，不要使用资料里没有的表格名或结论。\n"
-            f"{format_context(kept)}"
-        )
-
-        messages = [{"role": "system", "content": system_content}] + safe_messages
-        response = await run_in_threadpool(
-            lambda: dashscope.Generation.call(
-                model=settings.MODEL_NAME,
-                messages=messages,
-                result_format="message",
-            )
-        )
-        answer = response.output.choices[0].message.content or ""
-        problems = citation_problems(answer, kept)
-        emit(problems)
-        if problems:
-            yield make_sse(BAD_CITATION)
-        else:
-            yield make_sse(answer)
-        yield "data: [DONE]\n\n"
-    except Exception as e:
-        print(f"❌ 生成中断异常: {e}")
-        yield make_sse(f"系统异常，请稍后重试。", is_status=True)
-        return
+        while True:
+            item = await queue.get()
+            if isinstance(item, Exception):
+                print(f"❌ 生成中断异常: {item}")
+                yield make_sse("系统异常，请稍后重试。", is_status=True)
+                break
+            if isinstance(item, AgentResult):
+                print(format_agent_trace(item.question, item.role, item.steps, item.decision))
+                yield make_sse(item.answer)
+                yield "data: [DONE]\n\n"
+                break
+            yield make_sse(item, is_status=True)
+    finally:
+        await task
